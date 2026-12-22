@@ -7,7 +7,7 @@ on:
 
 permissions:
   contents: write
-  id-token: write   # npm provenance（由 GitHub OIDC 签发来源证明）
+  id-token: write   # npm 发布与来源证明使用 GitHub OIDC
 
 concurrency:
   group: release-${{ github.ref }}
@@ -24,7 +24,6 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
-          registry-url: 'https://registry.npmjs.org'
           cache: npm
           cache-dependency-path: package-lock.json
 
@@ -83,16 +82,13 @@ jobs:
       # as the Release zip minus evals/showcase); scripts/check_repo.py in the gates above
       # fails the release if docs/ or other non-runtime files would be published.
       # npm installs land in node_modules; README「安装」documents how hosts pick it up.
-      # Requires repository secret NPM_TOKEN (granular token, write on @topmindspace).
-      # Fail loudly when the secret is not configured: publishing the GitHub
-      # Release while silently skipping npm would leave a green-but-incomplete release.
+      # npm Trusted Publisher: topmindspace/topmind-presentation, release.yml (publish only).
+      - name: Install npm CLI for trusted publishing
+        run: npm install --global npm@11.21.3 --ignore-scripts --no-audit --no-fund
+
       - name: Publish to npm (idempotent)
         run: |
           set -euo pipefail
-          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
-            echo "NPM_TOKEN not configured — refusing to publish an npm-less release." >&2
-            exit 1
-          fi
           VERSION="$(node -p "require('./package.json').version")"
           PKG="@topmindspace/topmind-presentation"
           echo "Checking whether ${PKG}@${VERSION} is already on the registry..."
@@ -133,8 +129,6 @@ jobs:
           fi
           echo "npm publish failed with exit ${rc} (not an already-published conflict)." >&2
           exit "$rc"
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       # Keep only the 2 most recent GitHub Releases (API delete only).
       # Do NOT run `git push origin :refs/tags/...` — tags stay for history / npm pin.

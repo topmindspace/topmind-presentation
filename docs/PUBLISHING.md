@@ -38,12 +38,12 @@
    Release workflow（`.github/workflows/release.yml`）按序执行：
    - **tag ↔ `package.json` 交叉校验**：不一致直接失败。
    - 门禁（含 `--with-pptx` 冒烟）→ `package_skill.py` 打包 → GitHub Release。
-   - `npm publish`：先查 registry，版本已存在则跳过；**`NPM_TOKEN` 缺失 → 显式失败**；
+   - `npm publish`：先查 registry，版本已存在则跳过；新版本通过 OIDC 发布，认证失败时检查 npm 绑定；
      E409 / 版本冲突 → 显式失败（说明打 tag 前没 bump；禁止复用 tag 号）。
    - prune Releases（留最近 2 个；git tags 保留不删）。
 5. 验证：`npm view @topmindspace/topmind-presentation version`
 
-Secret **`NPM_TOKEN`**（granular，scope `@topmindspace` 写权限）配置在 GitHub Actions。
+GitHub Actions 自动发布使用 OIDC。在 npm 包的 Trusted Publisher 中选择 GitHub Actions，绑定 `topmindspace/topmind-presentation` 的 `release.yml`，Environment 留空，仅授权 `npm publish`。
 
 ## 落地页（站点）
 
